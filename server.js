@@ -69,22 +69,22 @@ function requireAuth(req, res, next) {
     res.redirect('/login');
 }
 
-// Ruta para la pantalla de inicio de sesión
+// Ruta para la pantalla de inicio de sesión (Corregida con path.resolve para Render)
 app.get('/login', (req, res) => {
     if (req.session && req.session.isLoggedIn) {
         return res.redirect('/');
     }
-    res.sendFile(path.join(__dirname, 'public', 'login.html'));
+    res.sendFile(path.resolve(__dirname, 'public', 'login.html'));
 });
 
 // Ruta principal protegida (Panel de control / Inventario)
 app.get('/', requireAuth, (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    res.sendFile(path.resolve(__dirname, 'public', 'index.html'));
 });
 
 // Redirección o protección si intentan escribir /index.html directamente
 app.get('/index.html', requireAuth, (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    res.sendFile(path.resolve(__dirname, 'public', 'index.html'));
 });
 
 // ==========================================
