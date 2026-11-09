@@ -1,10 +1,29 @@
+require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
+const session = require('express-session'); // <-- NUEVO: Importar express-session
 
 const app = express();
+
+// Configuración de sesiones (DEBE ir antes de las rutas)
+app.use(session({
+    secret: process.env.SESSION_SECRET || 'clave_secreta_temporal_herrajes',
+    resave: false,
+    saveUninitialized: false,
+    cookie: { 
+        maxAge: 8 * 60 * 60 * 1000, // Duración de la sesión: 8 horas
+        secure: process.env.NODE_ENV === 'production', // Seguro en producción (Render con HTTPS)
+        sameSite: 'lax'
+    }
+}));
+
 app.use(express.json());
-app.use(cors());
+// Configuración de CORS adaptada para permitir envío de cookies/sesiones desde el frontend
+app.use(cors({
+    origin: true,
+    credentials: true
+}));
 app.use(express.static('public'));
 
 // Puerto dinámico (Render asigna uno automáticamente o usa 3000 en local)
@@ -30,8 +49,62 @@ db.connect((err) => {
     console.log('¡Conectado exitosamente a la base de datos de Herrajes González en la nube!');
 });
 
+// ==========================================
+// SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
+// ==========================================
+
+// Middleware para proteger rutas (solo deja pasar si hay sesión activa)
+function requireAuth(req, res, next) {
+    if (req.session && req.session.isLoggedIn) {
+        return next();
+    }
+    return res.status(401).json({ error: 'Acceso no autorizado. Inicia sesión para continuar.' });
+}
+
+// Endpoint POST para iniciar sesión
+app.post('/api/login', (req, res) => {
+    const { username, password } = req.body;
+    
+    // Compara con las credenciales definidas en tu archivo .env
+    const adminUser = process.env.ADMIN_USER || 'admin_herrajes';
+    const adminPass = process.env.ADMIN_PASSWORD || 'TuContraseñaSuperSegura';
+
+    if (username === adminUser && password === adminPass) {
+        req.session.isLoggedIn = true;
+        req.session.username = username;
+        return res.json({ success: true, message: 'Inicio de sesión exitoso' });
+    } else {
+        return res.status(401).json({ success: false, error: 'Usuario o contraseña incorrectos' });
+    }
+});
+
+// Endpoint POST para cerrar sesión
+app.post('/api/logout', (req, res) => {
+    req.session.destroy((err) => {
+        if (err) {
+            return res.status(500).json({ error: 'No se pudo cerrar la sesión' });
+        }
+        res.clearCookie('connect.sid'); // Limpia la cookie de sesión
+        res.json({ success: true, message: 'Sesión cerrada correctamente' });
+    });
+});
+
+// Endpoint para verificar si el usuario actual ya está autenticado
+app.get('/api/check-session', (req, res) => {
+    if (req.session && req.session.isLoggedIn) {
+        return res.json({ isLoggedIn: true, username: req.session.username });
+    }
+    res.json({ isLoggedIn: false });
+});
+
+// ==========================================
+// RUTAS DE PRODUCTOS (PROTEGIDAS CON requireAuth)
+// ==========================================
+// Nota: Si quieres que cualquiera vea los productos, puedes quitar 'requireAuth'. 
+// Si quieres que SOLO entren con sesión, déjalo puesto tal como está aquí abajo:
+
 // GET: Obtener productos calculando precio_venta dinámicamente
-app.get('/api/productos', (req, res) => {
+app.get('/api/productos', requireAuth, (req, res) => {
     const query = `
         SELECT *, 
         ROUND(precio_costo + (precio_costo * margen_ganancia_porcentaje / 100), 2) AS precio_venta 
@@ -45,7 +118,7 @@ app.get('/api/productos', (req, res) => {
 });
 
 // POST: Registrar un nuevo producto
-app.post('/api/productos', (req, res) => {
+app.post('/api/productos', requireAuth, (req, res) => {
     const { codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo } = req.body;
     const query = `
         INSERT INTO productos (codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo) 
@@ -58,7 +131,7 @@ app.post('/api/productos', (req, res) => {
 });
 
 // PUT: Actualizar un producto existente
-app.put('/api/productos/:id', (req, res) => {
+app.put('/api/productos/:id', requireAuth, (req, res) => {
     const { id } = req.params;
     const { codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo } = req.body;
     const query = `
