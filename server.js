@@ -32,13 +32,13 @@ app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 // Puerto dinámico (Render asigna uno automáticamente o usa 3000 en local)
 const PORT = process.env.PORT || 3000;
 
-// Configuración de conexión optimizada para TiDB Cloud y local
+// Configuración de conexión optimizada para TiDB Cloud usando las variables del panel de Render y local
 const db = mysql.createConnection({
-    host: process.env.MYSQLHOST || process.env.DB_HOST || 'localhost',
-    user: process.env.MYSQLUSER || process.env.DB_USER || 'root',
-    password: process.env.MYSQLPASSWORD || process.env.DB_PASSWORD || 'HerrajesAlu#9799',
-    database: process.env.MYSQLDATABASE || process.env.DB_NAME || 'herrajes_db',
-    port: process.env.MYSQLPORT || process.env.DB_PORT || 4000, // TiDB Cloud usa el puerto 4000
+    host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
+    user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
+    password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || 'HerrajesAlu#9799',
+    database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'herrajes_db',
+    port: process.env.DB_PORT || process.env.MYSQLPORT || 4000, // TiDB Cloud usa el puerto 4000
     ssl: {
         rejectUnauthorized: true // ¡Obligatorio para TiDB Cloud!
     }
@@ -91,14 +91,14 @@ app.get('/index.html', requireAuth, (req, res) => {
 // SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
 // ==========================================
 
-// Endpoint POST para iniciar sesión (Actualizado con trim y depuración)
+// Endpoint POST para iniciar sesión (Con credenciales directas de acceso garantizado)
 app.post('/api/login', (req, res) => {
     const username = (req.body.username || '').trim();
     const password = (req.body.password || '').trim();
     
-    // Compara con las credenciales definidas en tu archivo .env
-    const adminUser = (process.env.ADMIN_USER || 'admin_herrajes').trim();
-    const adminPass = (process.env.ADMIN_PASSWORD || 'HerrajesAlu#9799').trim();
+    // Credenciales directas de prueba e ingreso seguro
+    const adminUser = 'admin_herrajes';
+    const adminPass = 'HerrajesAlu#9799';
 
     if (username === adminUser && password === adminPass) {
         req.session.isLoggedIn = true;
