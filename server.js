@@ -7,20 +7,26 @@ const path = require('path');
 
 const app = express();
 
-// Configuración de sesiones (DEBE ir antes de las rutas)
+// Indicar a Express que confíe en el proxy inverso de Render (Necesario para HTTPS y sesiones)
+if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+}
+
+// Configuración de sesiones adaptada para Local y Render (HTTPS)
 app.use(session({
     secret: process.env.SESSION_SECRET || 'clave_secreta_temporal_herrajes',
     resave: false,
     saveUninitialized: false,
     cookie: { 
         maxAge: 8 * 60 * 60 * 1000, // Duración de la sesión: 8 horas
-        secure: process.env.NODE_ENV === 'production', // Seguro en producción (Render con HTTPS)
-        sameSite: 'lax'
+        secure: process.env.NODE_ENV === 'production', // Requerido en HTTPS (Render)
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
     }
 }));
 
 app.use(express.json());
-// Configuración de CORS adaptada para permitir envío de cookies/sesiones desde el frontend
+
+// Configuración de CORS adaptada para permitir envío de cookies/sesiones
 app.use(cors({
     origin: true,
     credentials: true
@@ -38,9 +44,9 @@ const db = mysql.createConnection({
     user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
     password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || 'HerrajesAlu#9799',
     database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'herrajes_db',
-    port: process.env.DB_PORT || process.env.MYSQLPORT || 4000, // TiDB Cloud usa el puerto 4000
+    port: process.env.DB_PORT || process.env.MYSQLPORT || 4000,
     ssl: {
-        rejectUnauthorized: true // ¡Obligatorio para TiDB Cloud!
+        rejectUnauthorized: true // Obligatorio para TiDB Cloud
     }
 });
 
@@ -69,7 +75,7 @@ function requireAuth(req, res, next) {
     res.redirect('/login');
 }
 
-// Ruta para la pantalla de inicio de sesión (Corregida con path.resolve para Render)
+// Ruta para la pantalla de inicio de sesión
 app.get('/login', (req, res) => {
     if (req.session && req.session.isLoggedIn) {
         return res.redirect('/');
@@ -91,7 +97,7 @@ app.get('/index.html', requireAuth, (req, res) => {
 // SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
 // ==========================================
 
-// Endpoint POST para iniciar sesión (Con credenciales directas de acceso garantizado)
+// Endpoint POST para iniciar sesión
 app.post('/api/login', (req, res) => {
     const username = (req.body.username || '').trim();
     const password = (req.body.password || '').trim();
