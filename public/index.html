@@ -119,8 +119,8 @@
                                 <tr>
                                     <th class="p-2.5">Código / Producto</th>
                                     <th class="p-2.5">Categoría</th>
-                                    <th class="p-2.5">Costo s/IVA</th>
-                                    <th class="p-2.5">Costo c/IVA 16%</th>
+                                    <th class="p-2.5 bg-slate-100/70 text-slate-600">Costo s/IVA</th>
+                                    <th class="p-2.5 bg-slate-100/70 text-slate-600">Costo c/IVA 16%</th>
                                     <th class="p-2.5">Desc. Prov.</th>
                                     <th class="p-2.5 font-bold text-emerald-700">Venta x Pieza</th>
                                     <th class="p-2.5 font-bold text-blue-700">Venta x Corte</th>
@@ -285,9 +285,9 @@
                         <div class="font-mono text-[11px] text-slate-400">${p.codigo_producto}</div>
                     </td>
                     <td class="p-2.5"><span class="${badgeColor} px-2 py-0.5 rounded-lg text-[11px] font-medium">${p.categoria}</span></td>
-                    <td class="p-2.5 text-slate-600">$${Number(p.costo_sin_iva || 0).toFixed(2)}</td>
-                    <td class="p-2.5 text-slate-600">$${Number(p.costo_con_iva_16 || 0).toFixed(2)}</td>
-                    <td class="p-2.5 text-slate-500">${p.descuento_proveedor_porcentaje || 6}%</td>
+                    <td class="p-2.5 text-slate-600 bg-slate-50/70 font-medium">$${Number(p.costo_sin_iva || 0).toFixed(2)}</td>
+                    <td class="p-2.5 text-slate-600 bg-slate-50/70 font-medium">$${Number(p.costo_con_iva_16 || 0).toFixed(2)}</td>
+                    <td class="p-2.5 text-slate-500"><span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold text-[11px]">${p.descuento_proveedor_porcentaje || 6}%</span></td>
                     <td class="p-2.5 font-bold text-emerald-600">$${Number(p.venta_por_pieza || 0).toFixed(2)} <span class="text-[10px] text-slate-400 font-normal">(${p.margen_ganancia_porcentaje || 10}%)</span></td>
                     <td class="p-2.5 font-bold text-blue-600">$${Number(p.venta_por_corte || 0).toFixed(2)}</td>
                     <td class="p-2.5 font-semibold text-indigo-600">+$${Number(p.ganancia || 0).toFixed(2)}</td>
