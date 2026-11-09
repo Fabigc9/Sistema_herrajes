@@ -1,0 +1,18 @@
+/* Estilos personalizados para Herrajes González */
+body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+/* Transición suave para botones y tarjetas */
+button, input, select {
+    transition: all 0.2s ease-in-out;
+}
+
+/* Scrollbar suavizado para la tabla en móviles */
+.overflow-x-auto::-webkit-scrollbar {
+    height: 6px;
+}
+.overflow-x-auto::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 9999px;
+}
