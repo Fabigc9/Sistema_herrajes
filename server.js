@@ -91,19 +91,21 @@ app.get('/index.html', requireAuth, (req, res) => {
 // SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
 // ==========================================
 
-// Endpoint POST para iniciar sesión
+// Endpoint POST para iniciar sesión (Actualizado con trim y depuración)
 app.post('/api/login', (req, res) => {
-    const { username, password } = req.body;
+    const username = (req.body.username || '').trim();
+    const password = (req.body.password || '').trim();
     
     // Compara con las credenciales definidas en tu archivo .env
-    const adminUser = process.env.ADMIN_USER || 'admin_herrajes';
-    const adminPass = process.env.ADMIN_PASSWORD || 'TuContraseñaSuperSegura';
+    const adminUser = (process.env.ADMIN_USER || 'admin_herrajes').trim();
+    const adminPass = (process.env.ADMIN_PASSWORD || 'HerrajesAlu#9799').trim();
 
     if (username === adminUser && password === adminPass) {
         req.session.isLoggedIn = true;
         req.session.username = username;
         return res.json({ success: true, message: 'Inicio de sesión exitoso' });
     } else {
+        console.log(`Intento de login fallido con usuario: "${username}"`);
         return res.status(401).json({ success: false, error: 'Usuario o contraseña incorrectos' });
     }
 });
