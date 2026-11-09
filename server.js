@@ -2,7 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
-const session = require('express-session'); // <-- NUEVO: Importar express-session
+const session = require('express-session');
+const path = require('path');
 
 const app = express();
 
@@ -24,7 +25,9 @@ app.use(cors({
     origin: true,
     credentials: true
 }));
-app.use(express.static('public'));
+
+// Servir archivos estáticos secundarios (CSS, JS, imágenes), sin servir index.html por defecto
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // Puerto dinámico (Render asigna uno automáticamente o usa 3000 en local)
 const PORT = process.env.PORT || 3000;
@@ -50,16 +53,43 @@ db.connect((err) => {
 });
 
 // ==========================================
-// SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
+// CONTROL DE ACCESO A PÁGINAS (VISTAS)
 // ==========================================
 
-// Middleware para proteger rutas (solo deja pasar si hay sesión activa)
+// Middleware para verificar autenticación
 function requireAuth(req, res, next) {
     if (req.session && req.session.isLoggedIn) {
         return next();
     }
-    return res.status(401).json({ error: 'Acceso no autorizado. Inicia sesión para continuar.' });
+    // Si la petición viene de la API, devuelve error JSON 401
+    if (req.originalUrl.startsWith('/api/')) {
+        return res.status(401).json({ error: 'Acceso no autorizado. Inicia sesión para continuar.' });
+    }
+    // Si intenta acceder a una vista de navegador, redirige a la pantalla de login
+    res.redirect('/login');
 }
+
+// Ruta para la pantalla de inicio de sesión
+app.get('/login', (req, res) => {
+    if (req.session && req.session.isLoggedIn) {
+        return res.redirect('/');
+    }
+    res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+// Ruta principal protegida (Panel de control / Inventario)
+app.get('/', requireAuth, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// Redirección o protección si intentan escribir /index.html directamente
+app.get('/index.html', requireAuth, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// ==========================================
+// SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
+// ==========================================
 
 // Endpoint POST para iniciar sesión
 app.post('/api/login', (req, res) => {
@@ -100,8 +130,6 @@ app.get('/api/check-session', (req, res) => {
 // ==========================================
 // RUTAS DE PRODUCTOS (PROTEGIDAS CON requireAuth)
 // ==========================================
-// Nota: Si quieres que cualquiera vea los productos, puedes quitar 'requireAuth'. 
-// Si quieres que SOLO entren con sesión, déjalo puesto tal como está aquí abajo:
 
 // GET: Obtener productos calculando precio_venta dinámicamente
 app.get('/api/productos', requireAuth, (req, res) => {
