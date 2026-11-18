@@ -7,127 +7,84 @@ const path = require('path');
 
 const app = express();
 
-// Indicar a Express que confíe en el proxy inverso de Render (Necesario para HTTPS y sesiones)
-if (process.env.NODE_ENV === 'production') {
-    app.set('trust proxy', 1);
-}
-
-// Configuración de sesiones adaptada para Local y Render (HTTPS)
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'clave_secreta_temporal_herrajes',
+    secret: process.env.SESSION_SECRET || 'clave_secreta_herrajes_local',
     resave: false,
     saveUninitialized: false,
     cookie: { 
-        maxAge: 8 * 60 * 60 * 1000, // Duración de la sesión: 8 horas
-        secure: process.env.NODE_ENV === 'production', // Requerido en HTTPS (Render)
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+        maxAge: 8 * 60 * 60 * 1000,
+        secure: false,
+        sameSite: 'lax'
     }
 }));
 
 app.use(express.json());
-
-// Configuración de CORS adaptada para permitir envío de cookies/sesiones
-app.use(cors({
-    origin: true,
-    credentials: true
-}));
-
-// Servir archivos estáticos secundarios (CSS, JS, imágenes), sin servir index.html por defecto
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
-// Puerto dinámico (Render asigna uno automáticamente o usa 3000 en local)
 const PORT = process.env.PORT || 3000;
 
-// Configuración de conexión optimizada para TiDB Cloud usando las variables del panel de Render y local
-const db = mysql.createConnection({
-    host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
-    user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
-    password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || 'HerrajesAlu#9799',
-    database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'herrajes_db',
-    port: process.env.DB_PORT || process.env.MYSQLPORT || 4000,
-    ssl: {
-        rejectUnauthorized: true // Obligatorio para TiDB Cloud
-    }
-});
+const dbConfig = {
+    host: process.env.DB_HOST || 'localhost',
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME || 'herrajes_db',
+    port: process.env.DB_PORT || 3306
+};
+
+const db = mysql.createConnection(dbConfig);
 
 db.connect((err) => {
     if (err) {
         console.error('Error al conectar a la base de datos:', err);
         return;
     }
-    console.log('¡Conectado exitosamente a la base de datos de Herrajes González en la nube!');
+    console.log(`¡Conectado exitosamente a la base de datos en ${dbConfig.host}!`);
 });
 
-// ==========================================
-// CONTROL DE ACCESO A PÁGINAS (VISTAS)
-// ==========================================
-
-// Middleware para verificar autenticación
 function requireAuth(req, res, next) {
     if (req.session && req.session.isLoggedIn) {
         return next();
     }
-    // Si la petición viene de la API, devuelve error JSON 401
     if (req.originalUrl.startsWith('/api/')) {
-        return res.status(401).json({ error: 'Acceso no autorizado. Inicia sesión para continuar.' });
+        return res.status(401).json({ error: 'Acceso no autorizado.' });
     }
-    // Si intenta acceder a una vista de navegador, redirige a la pantalla de login
     res.redirect('/login');
 }
 
-// Ruta para la pantalla de inicio de sesión
 app.get('/login', (req, res) => {
-    if (req.session && req.session.isLoggedIn) {
-        return res.redirect('/');
-    }
+    if (req.session && req.session.isLoggedIn) return res.redirect('/');
     res.sendFile(path.resolve(__dirname, 'public', 'login.html'));
 });
 
-// Ruta principal protegida (Panel de control / Inventario)
 app.get('/', requireAuth, (req, res) => {
     res.sendFile(path.resolve(__dirname, 'public', 'index.html'));
 });
 
-// Redirección o protección si intentan escribir /index.html directamente
 app.get('/index.html', requireAuth, (req, res) => {
     res.sendFile(path.resolve(__dirname, 'public', 'index.html'));
 });
 
-// ==========================================
-// SISTEMA DE AUTENTICACIÓN (LOGIN / LOGOUT)
-// ==========================================
-
-// Endpoint POST para iniciar sesión
 app.post('/api/login', (req, res) => {
     const username = (req.body.username || '').trim();
     const password = (req.body.password || '').trim();
     
-    // Credenciales directas de prueba e ingreso seguro
-    const adminUser = 'admin_herrajes';
-    const adminPass = 'HerrajesAlu#9799';
-
-    if (username === adminUser && password === adminPass) {
+    if (username === 'admin_herrajes' && password === 'HerrajesAlu#9799') {
         req.session.isLoggedIn = true;
         req.session.username = username;
         return res.json({ success: true, message: 'Inicio de sesión exitoso' });
     } else {
-        console.log(`Intento de login fallido con usuario: "${username}"`);
         return res.status(401).json({ success: false, error: 'Usuario o contraseña incorrectos' });
     }
 });
 
-// Endpoint POST para cerrar sesión
 app.post('/api/logout', (req, res) => {
-    req.session.destroy((err) => {
-        if (err) {
-            return res.status(500).json({ error: 'No se pudo cerrar la sesión' });
-        }
-        res.clearCookie('connect.sid'); // Limpia la cookie de sesión
-        res.json({ success: true, message: 'Sesión cerrada correctamente' });
+    req.session.destroy(() => {
+        res.clearCookie('connect.sid');
+        res.json({ success: true });
     });
 });
 
-// Endpoint para verificar si el usuario actual ya está autenticado
 app.get('/api/check-session', (req, res) => {
     if (req.session && req.session.isLoggedIn) {
         return res.json({ isLoggedIn: true, username: req.session.username });
@@ -135,15 +92,16 @@ app.get('/api/check-session', (req, res) => {
     res.json({ isLoggedIn: false });
 });
 
-// ==========================================
-// RUTAS DE PRODUCTOS (PROTEGIDAS CON requireAuth)
-// ==========================================
-
-// GET: Obtener productos calculando precio_venta dinámicamente
+// GET: Obtener productos con cálculos financieros e inclusión de ambos códigos
 app.get('/api/productos', requireAuth, (req, res) => {
     const query = `
         SELECT *, 
-        ROUND(precio_costo + (precio_costo * margen_ganancia_porcentaje / 100), 2) AS precio_venta 
+        ROUND(precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100), 2) AS costo_sin_iva,
+        ROUND((precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100)) * 1.16, 2) AS costo_con_iva_16,
+        ROUND(precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100), 2) AS costo_descuento_proveedor,
+        ROUND(((precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100)) * 1.16) * (1 + COALESCE(margen_ganancia_porcentaje, 10.00) / 100), 2) AS venta_por_pieza,
+        ROUND((((precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100)) * 1.16) * (1 + COALESCE(margen_ganancia_porcentaje, 10.00) / 100)) * COALESCE(factor_corte, 1.15), 2) AS venta_por_corte,
+        ROUND((((precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100)) * 1.16) * (1 + COALESCE(margen_ganancia_porcentaje, 10.00) / 100)) - (precio_costo * (1 - COALESCE(descuento_proveedor_porcentaje, 6.00) / 100)), 2) AS ganancia
         FROM productos 
         ORDER BY categoria, nombre_producto
     `;
@@ -153,29 +111,35 @@ app.get('/api/productos', requireAuth, (req, res) => {
     });
 });
 
-// POST: Registrar un nuevo producto
 app.post('/api/productos', requireAuth, (req, res) => {
-    const { codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo } = req.body;
+    const { codigo_negocio, codigo_proveedor, nombre_producto, categoria, precio_costo, descuento_proveedor_porcentaje, margen_ganancia_porcentaje, factor_corte, stock_actual, stock_minimo } = req.body;
     const query = `
-        INSERT INTO productos (codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo) 
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO productos (codigo_negocio, codigo_proveedor, nombre_producto, categoria, precio_costo, descuento_proveedor_porcentaje, margen_ganancia_porcentaje, factor_corte, stock_actual, stock_minimo) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
-    db.query(query, [codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo], (err, result) => {
+    db.query(query, [
+        codigo_negocio, codigo_proveedor, nombre_producto, categoria, precio_costo, 
+        descuento_proveedor_porcentaje, margen_ganancia_porcentaje, factor_corte, 
+        stock_actual, stock_minimo
+    ], (err) => {
         if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: 'Producto registrado exitosamente' });
+        res.json({ message: 'Producto creado correctamente' });
     });
 });
 
-// PUT: Actualizar un producto existente
 app.put('/api/productos/:id', requireAuth, (req, res) => {
     const { id } = req.params;
-    const { codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo } = req.body;
+    const { codigo_negocio, codigo_proveedor, nombre_producto, categoria, precio_costo, descuento_proveedor_porcentaje, margen_ganancia_porcentaje, factor_corte, stock_actual, stock_minimo } = req.body;
     const query = `
         UPDATE productos 
-        SET codigo_producto = ?, nombre_producto = ?, categoria = ?, precio_costo = ?, margen_ganancia_porcentaje = ?, stock_actual = ?, stock_minimo = ? 
+        SET codigo_negocio = ?, codigo_proveedor = ?, nombre_producto = ?, categoria = ?, precio_costo = ?, descuento_proveedor_porcentaje = ?, margen_ganancia_porcentaje = ?, factor_corte = ?, stock_actual = ?, stock_minimo = ? 
         WHERE id = ?
     `;
-    db.query(query, [codigo_producto, nombre_producto, categoria, precio_costo, margen_ganancia_porcentaje, stock_actual, stock_minimo, id], (err, result) => {
+    db.query(query, [
+        codigo_negocio, codigo_proveedor, nombre_producto, categoria, precio_costo, 
+        descuento_proveedor_porcentaje, margen_ganancia_porcentaje, factor_corte, 
+        stock_actual, stock_minimo, id
+    ], (err) => {
         if (err) return res.status(500).json({ error: err.message });
         res.json({ message: 'Producto actualizado correctamente' });
     });
